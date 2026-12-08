@@ -1,0 +1,811 @@
+
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#123b59">
+<title>Bảng xếp hạng | CUSTOM NLG</title>
+
+<style>
+:root{
+  --navy:#123b59;
+  --blue:#2498d2;
+  --ink:#142d40;
+  --muted:#71889a;
+  --line:#dceaf2;
+}
+
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  background:#f5faff;
+  color:var(--ink);
+  font-family:Arial,Helvetica,sans-serif;
+}
+
+.page{
+  width:min(1180px,100%);
+  margin:auto;
+  padding:22px 20px 34px;
+}
+
+/* HEADER */
+.top{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(280px,auto) minmax(0,1fr);
+  align-items:center;
+  gap:14px;
+  padding:12px 14px 18px;
+  border-bottom:2px solid var(--line);
+}
+
+.brand{
+  grid-column:1;
+  grid-row:1;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+  justify-self:start;
+}
+
+.brand img{
+  width:54px;
+  height:54px;
+  object-fit:contain;
+  flex:0 0 auto;
+}
+
+.brand-fallback{
+  display:none;
+  width:54px;
+  height:54px;
+  border-radius:15px;
+  background:var(--navy);
+  color:#fff;
+  font-weight:900;
+  align-items:center;
+  justify-content:center;
+  font-size:17px;
+  flex:0 0 auto;
+}
+
+.brand-name{
+  font-weight:950;
+  font-size:clamp(17px,2vw,23px);
+  letter-spacing:.5px;
+  color:#111f2b;
+  line-height:1.05;
+  white-space:nowrap;
+}
+
+.brand-name span{color:var(--blue)}
+
+.brand-sub{
+  margin-top:5px;
+  font-size:9px;
+  letter-spacing:1.5px;
+  font-weight:800;
+  color:var(--muted);
+  white-space:nowrap;
+}
+
+.heading{
+  grid-column:2;
+  grid-row:1;
+  text-align:center;
+  min-width:0;
+}
+
+.eyebrow{
+  font-size:10px;
+  letter-spacing:2.5px;
+  color:var(--blue);
+  font-weight:900;
+  margin-bottom:5px;
+}
+
+h1{
+  margin:0;
+  color:var(--navy);
+  font-size:clamp(26px,3.3vw,37px);
+  font-weight:1000;
+  letter-spacing:.4px;
+  line-height:1.1;
+  white-space:nowrap;
+}
+
+.meta-info{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-top:10px;
+}
+
+.pill{
+  background:#e9f6fd;
+  color:#267ca9;
+  border:1px solid #cce9f8;
+  border-radius:999px;
+  padding:7px 12px;
+  font-weight:800;
+  font-size:12px;
+  white-space:nowrap;
+}
+
+.actions{
+  grid-column:3;
+  grid-row:1;
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  gap:7px;
+  min-width:0;
+}
+
+button{
+  border:0;
+  border-radius:10px;
+  padding:10px 13px;
+  background:var(--navy);
+  color:#fff;
+  font-weight:900;
+  cursor:pointer;
+  font-size:11px;
+  white-space:nowrap;
+}
+
+button.secondary{
+  background:#e7f5fc;
+  color:var(--navy);
+  border:1px solid #cde8f6;
+}
+
+button.save{
+  background:var(--blue);
+  color:#fff;
+}
+
+/* BẢNG XẾP HẠNG */
+.panel{
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:18px;
+  overflow:hidden;
+  box-shadow:0 12px 32px rgba(18,59,89,.07);
+  margin-top:20px;
+}
+
+.table-wrap{
+  width:100%;
+  overflow:hidden;
+}
+
+table{
+  width:100%;
+  table-layout:fixed;
+  border-collapse:collapse;
+}
+
+col.rank-col{width:10%}
+col.team-col{width:38%}
+col.kill-col{width:14%}
+col.booyah-col{width:18%}
+col.point-col{width:20%}
+
+thead{background:#edf7fc}
+
+th{
+  padding:15px 7px;
+  text-align:center;
+  color:#587184;
+  font-size:clamp(10px,1.15vw,12px);
+  letter-spacing:.45px;
+  font-weight:900;
+  border-bottom:2px solid var(--blue);
+  overflow-wrap:anywhere;
+}
+
+td{
+  padding:12px 7px;
+  border-bottom:1px solid #eaf1f5;
+  text-align:center;
+  font-size:clamp(12px,1.35vw,16px);
+  font-weight:800;
+  overflow-wrap:anywhere;
+}
+
+tbody tr:nth-child(even){background:#fbfdff}
+tbody tr:hover{background:#f0f9fe}
+
+/* Ô THỨ HẠNG */
+.rank{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:36px;
+  height:36px;
+  border-radius:10px;
+  background:#f0f6fa;
+  color:#49677d;
+  font-weight:950;
+  overflow:visible;
+  z-index:1;
+}
+
+/* HUY CHƯƠNG GÓC TRÊN BÊN PHẢI */
+.rank-medal{
+  position:absolute;
+  top:-9px;
+  right:-9px;
+  width:19px;
+  height:19px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:15px;
+  line-height:1;
+  z-index:5;
+  filter:drop-shadow(0 1px 2px #0003);
+  pointer-events:none;
+}
+
+/* MÀU TOP 1, 2, 3 */
+tr.first .rank{
+  background:linear-gradient(135deg,#ffd95c,#f0ad00);
+  color:#fff;
+  box-shadow:0 4px 10px #f2c64b55;
+}
+
+tr.second .rank{
+  background:linear-gradient(135deg,#dce4e9,#9eacb7);
+  color:#fff;
+}
+
+tr.third .rank{
+  background:linear-gradient(135deg,#e9b080,#bd713b);
+  color:#fff;
+}
+
+tr.first{background:#fffaf0 !important}
+tr.second{background:#f7f9fb !important}
+tr.third{background:#fff8f2 !important}
+
+/* THÔNG TIN ĐỘI */
+.team{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-width:0;
+}
+
+.team-logo{
+  width:40px;
+  height:40px;
+  flex:0 0 auto;
+  border:1px solid var(--line);
+  border-radius:9px;
+  object-fit:contain;
+  background:#fff;
+  padding:3px;
+}
+
+.team-name{
+  font-weight:900;
+  color:#142d40;
+  min-width:0;
+  overflow-wrap:anywhere;
+  line-height:1.25;
+}
+
+.points{
+  font-size:clamp(15px,1.8vw,21px);
+  font-weight:1000;
+  color:#147fb7;
+  overflow-wrap:anywhere;
+}
+
+.empty{
+  padding:44px 16px;
+  text-align:center;
+  color:var(--muted);
+}
+
+.empty strong{
+  display:block;
+  color:var(--navy);
+  font-size:18px;
+  margin-bottom:8px;
+}
+
+.empty-icon{
+  font-size:34px;
+  margin-bottom:10px;
+}
+
+.footer{
+  padding:18px 8px;
+  text-align:center;
+  color:#8294a1;
+  font-size:12px;
+  font-weight:700;
+}
+
+/* ĐIỆN THOẠI */
+@media(max-width:700px){
+  .page{padding:10px 9px 24px}
+
+  .top{
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto auto;
+    gap:12px 6px;
+    padding:8px 3px 14px;
+  }
+
+  .brand{
+    grid-column:1;
+    grid-row:1;
+    gap:6px;
+  }
+
+  .brand img,.brand-fallback{
+    width:39px;
+    height:39px;
+  }
+
+  .brand-name{
+    font-size:clamp(12px,3.4vw,16px);
+    letter-spacing:0;
+  }
+
+  .brand-sub{
+    font-size:7px;
+    letter-spacing:.4px;
+  }
+
+  .heading{
+    grid-column:1 / -1;
+    grid-row:2;
+    justify-self:center;
+    width:100%;
+  }
+
+  .eyebrow{
+    font-size:8px;
+    letter-spacing:1.5px;
+  }
+
+  h1{
+    font-size:clamp(22px,6vw,30px);
+    white-space:normal;
+  }
+
+  .meta-info{
+    margin-top:8px;
+    gap:5px;
+  }
+
+  .pill{
+    font-size:clamp(9px,2.5vw,11px);
+    padding:6px 8px;
+  }
+
+  .actions{
+    grid-column:2;
+    grid-row:1;
+    gap:4px;
+  }
+
+  button{
+    font-size:9px;
+    padding:8px;
+    border-radius:8px;
+  }
+
+  .panel{
+    margin-top:14px;
+    border-radius:13px;
+  }
+
+  col.rank-col{width:11%}
+  col.team-col{width:37%}
+  col.kill-col{width:14%}
+  col.booyah-col{width:19%}
+  col.point-col{width:19%}
+
+  th{
+    padding:10px 3px;
+    font-size:clamp(8px,2.3vw,10px);
+    letter-spacing:0;
+    line-height:1.15;
+  }
+
+  td{
+    padding:9px 3px;
+    font-size:clamp(10px,2.8vw,13px);
+  }
+
+  .rank{
+    width:clamp(25px,7vw,31px);
+    height:clamp(25px,7vw,31px);
+    border-radius:8px;
+    font-size:11px;
+  }
+
+  .rank-medal{
+    top:-7px;
+    right:-7px;
+    width:16px;
+    height:16px;
+    font-size:12px;
+  }
+
+  .team{gap:5px}
+
+  .team-logo{
+    width:clamp(25px,7vw,32px);
+    height:clamp(25px,7vw,32px);
+    padding:2px;
+    border-radius:7px;
+  }
+
+  .team-name{
+    font-size:clamp(9px,2.5vw,12px);
+  }
+
+  .points{
+    font-size:clamp(12px,3.3vw,16px);
+  }
+
+  .empty{padding:32px 10px}
+}
+
+@media(max-width:360px){
+  .brand img,.brand-fallback{
+    width:32px;
+    height:32px;
+  }
+
+  .brand-name{font-size:12px}
+
+  .brand-sub{
+    font-size:6px;
+    letter-spacing:0;
+  }
+
+  button{
+    font-size:8px;
+    padding:7px 6px;
+  }
+
+  .pill{padding:5px 6px}
+  .team-logo{display:none}
+
+  col.rank-col{width:10%}
+  col.team-col{width:39%}
+  col.kill-col{width:14%}
+  col.booyah-col{width:18%}
+  col.point-col{width:19%}
+}
+
+/* IN / LƯU PDF */
+@media print{
+  body{background:#fff}
+  .page{max-width:none;padding:0}
+  .top{border-bottom:2px solid #bbb}
+  .panel{box-shadow:none;border:1px solid #bbb}
+  .actions{display:none}
+}
+</style>
+</head>
+
+<body>
+<main class="page">
+
+<header class="top">
+  <div class="brand">
+    <img
+      id="brandLogo"
+      src="custom-nlg-logo.png"
+      alt="CUSTOM NLG"
+      onerror="this.style.display='none';document.getElementById('brandFallback').style.display='flex'"
+    >
+
+    <div class="brand-fallback" id="brandFallback">NLG</div>
+
+    <div>
+      <div class="brand-name">CUSTOM <span>NLG</span></div>
+      <div class="brand-sub">FREE FIRE TOURNAMENT</div>
+    </div>
+  </div>
+
+  <div class="heading">
+    <div class="eyebrow">COMPETITIVE ARENA</div>
+    <h1>BẢNG XẾP HẠNG</h1>
+
+    <div class="meta-info">
+      <span class="pill" id="dateLabel">Ngày: --/--/----</span>
+      <span class="pill" id="timeLabel">Khung giờ: --:--</span>
+      <span class="pill" id="matchLabel">Số trận: 0</span>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="secondary"
+      onclick="window.location.href='tinhdiem.html'">
+      TÍNH ĐIỂM LẠI
+    </button>
+
+    <button class="secondary" onclick="window.print()">
+      IN / LƯU PDF
+    </button>
+
+    <button class="save" onclick="saveImage()">
+      LƯU ẢNH
+    </button>
+  </div>
+</header>
+
+<section class="panel">
+  <div class="table-wrap">
+    <table aria-label="Bảng xếp hạng CUSTOM NLG">
+      <colgroup>
+        <col class="rank-col">
+        <col class="team-col">
+        <col class="kill-col">
+        <col class="booyah-col">
+        <col class="point-col">
+      </colgroup>
+
+      <thead>
+        <tr>
+          <th aria-label="Thứ hạng"></th>
+          <th aria-label="Đội tuyển"></th>
+          <th>KILL</th>
+          <th>BOOYAH</th>
+          <th>ĐIỂM</th>
+        </tr>
+      </thead>
+
+      <tbody id="rankingBody"></tbody>
+    </table>
+  </div>
+
+  <div class="empty" id="emptyState">
+    <div class="empty-icon">🏆</div>
+    <strong>CHƯA CÓ KẾT QUẢ</strong>
+    Kết quả sẽ tự xuất hiện tại đây sau khi bạn tính điểm.
+  </div>
+</section>
+
+<footer class="footer">
+  CUSTOM NLG &nbsp;•&nbsp; FREE FIRE TOURNAMENT
+</footer>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<script>
+const STORAGE_KEY = "customNlgLeaderboard";
+const META_KEY = "customNlgLeaderboardMeta";
+const TEAMS_KEY = "customNlgTeams_v2";
+const BRAND_LOGO = "custom-nlg-logo.png";
+
+function readJson(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function safeText(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[ch]);
+}
+
+function normalizePlayerId(value) {
+  return String(value ?? "").trim();
+}
+
+function findRegisteredTeam(playerIds) {
+  if (!Array.isArray(playerIds)) {
+    return null;
+  }
+
+  const resultIds = new Set(
+    playerIds.map(normalizePlayerId).filter(Boolean)
+  );
+  if (resultIds.size < 2) {
+    return null;
+  }
+
+  const teams = readJson(TEAMS_KEY, []);
+  if (!Array.isArray(teams)) {
+    return null;
+  }
+
+  const matches = teams.filter(team => {
+    const memberIds = new Set(
+      (Array.isArray(team.members) ? team.members : [])
+        .map(member => normalizePlayerId(member?.uid))
+        .filter(Boolean)
+    );
+    let matchingIds = 0;
+
+    for (const id of resultIds) {
+      if (memberIds.has(id)) {
+        matchingIds++;
+      }
+
+      if (matchingIds >= 2) {
+        return true;
+      }
+    }
+
+    return false;
+  });
+
+  return matches.length === 1 ? matches[0] : null;
+}
+
+/* HIỂN THỊ SỐ THỨ HẠNG VÀ HUY CHƯƠNG */
+function getRankDisplay(rank) {
+  const medal =
+    rank === 1 ? "🥇" :
+    rank === 2 ? "🥈" :
+    rank === 3 ? "🥉" : "";
+
+  return `
+    <span class="rank">
+      ${rank}
+      ${medal
+        ? `<span class="rank-medal">${medal}</span>`
+        : ""
+      }
+    </span>
+  `;
+}
+
+/* HIỂN THỊ BẢNG XẾP HẠNG */
+function renderRanking() {
+  const rows = readJson(STORAGE_KEY, []);
+  const meta = readJson(META_KEY, {});
+
+  const body = document.getElementById("rankingBody");
+  const empty = document.getElementById("emptyState");
+
+  document.getElementById("dateLabel").textContent =
+    "Ngày: " + (meta.date || "--/--/----");
+
+  document.getElementById("timeLabel").textContent =
+    "Khung giờ: " + (meta.timeLabel || "--:--");
+
+  document.getElementById("matchLabel").textContent =
+    "Số trận: " + (meta.matchCount ?? 0);
+
+  if (!Array.isArray(rows) || rows.length === 0) {
+    body.innerHTML = "";
+    empty.style.display = "block";
+    return;
+  }
+
+  const sorted = [...rows].sort((a, b) =>
+    Number(b.points ?? b.score ?? 0) -
+      Number(a.points ?? a.score ?? 0) ||
+
+    Number(b.booyahs ?? b.booYah ?? 0) -
+      Number(a.booyahs ?? a.booYah ?? 0) ||
+
+    Number(b.kills ?? b.kill ?? 0) -
+      Number(a.kills ?? a.kill ?? 0)
+  );
+
+  empty.style.display = "none";
+
+  body.innerHTML = sorted.map((scoreRow, index) => {
+    const rank = index + 1;
+
+    const rowClass =
+      rank === 1 ? "first" :
+      rank === 2 ? "second" :
+      rank === 3 ? "third" : "";
+
+    const registeredTeam = findRegisteredTeam(scoreRow.playerIds);
+    const teamName =
+      registeredTeam?.teamName ||
+      scoreRow.teamName ||
+      scoreRow.displayName ||
+      scoreRow.name ||
+      "ĐỘI CHƯA CÓ TÊN";
+
+    const teamLogo =
+      registeredTeam?.logoUrl ||
+      registeredTeam?.logo ||
+      BRAND_LOGO;
+
+    const kills = Number(scoreRow.kills ?? scoreRow.kill ?? 0);
+    const booyahs = Number(scoreRow.booyahs ?? scoreRow.booYah ?? 0);
+    const points = Number(scoreRow.points ?? scoreRow.score ?? 0);
+
+    return `
+      <tr class="${rowClass}">
+        <td>${getRankDisplay(rank)}</td>
+
+        <td>
+          <div class="team">
+            <img
+              class="team-logo"
+              src="${safeText(teamLogo)}"
+              alt="Logo ${safeText(teamName)}"
+              onerror="this.onerror=null;this.src='${BRAND_LOGO}'"
+            >
+
+            <span class="team-name">${safeText(teamName)}</span>
+          </div>
+        </td>
+
+        <td>${kills}</td>
+        <td>${booyahs}</td>
+
+        <td>
+          <span class="points">${points}</span>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+/* LƯU ẢNH BXH */
+async function saveImage() {
+  if (typeof html2canvas === "undefined") {
+    alert("Không tải được công cụ lưu ảnh. Bạn hãy dùng nút IN / LƯU PDF nhé.");
+    return;
+  }
+
+  const target = document.querySelector(".page");
+  const buttons = document.querySelector(".actions");
+
+  buttons.style.visibility = "hidden";
+
+  try {
+    const canvas = await html2canvas(target, {
+      backgroundColor:"#f5faff",
+      scale:2,
+      useCORS:true,
+      windowWidth:document.documentElement.clientWidth
+    });
+
+    const link = document.createElement("a");
+    link.download = "BXH-CUSTOM-NLG.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+
+  } catch (error) {
+    alert("Chưa thể lưu ảnh. Bạn hãy thử nút IN / LƯU PDF.");
+
+  } finally {
+    buttons.style.visibility = "visible";
+  }
+}
+
+window.addEventListener("storage", renderRanking);
+window.addEventListener("focus", renderRanking);
+
+renderRanking();
+</script>
+
+</body>
+</html>

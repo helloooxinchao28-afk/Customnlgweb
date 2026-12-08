@@ -1,0 +1,31 @@
+{
+  "name": "custom-nlg",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node backend/server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/haylamnha12121-bot/custom-nlg.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/haylamnha12121-bot/custom-nlg/issues"
+  },
+  "homepage": "https://github.com/haylamnha12121-bot/custom-nlg#readme",
+  "dependencies": {
+    "axios": "^1.21.1",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "form-data": "^4.0.6",
+    "moment-timezone": "^0.6.6",
+    "multer": "^2.5.0"
+  }
+}

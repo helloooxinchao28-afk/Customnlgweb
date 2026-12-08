@@ -1,0 +1,22 @@
+{
+  "name": "CUSTOM NLG scoreboard template",
+  "version": 1,
+  "source": "assets/scoreboard-template.png",
+  "image": {
+    "width": 1638,
+    "height": 2048,
+    "format": "PNG"
+  },
+  "sections": {
+    "header": "Logo FREE FIRE, logo CUSTOM NLG, tiêu đề BẢNG XẾP HẠNG và thời gian.",
+    "leaderboard": "12 đội ở bên trái; thứ hạng, logo, tên đội, ELIMS, BOOYAH, PTS.",
+    "games": "4 thẻ GAME 1–4 bên phải; bản đồ, đội thắng, logo đội và ảnh nền trận.",
+    "footer": "Khu vực LIVE – FREE FIRE SCRIM."
+  },
+  "notes": [
+    "Ảnh mẫu gốc được giữ nguyên, không xóa hoặc thay chữ minh họa.",
+    "Tọa độ, font và vùng phủ dữ liệu chưa được chốt.",
+    "Gói này không gọi API tạo bảng điểm và không phát sinh phí.",
+    "Tệp mô tả bố cục tham khảo; không tích hợp hoặc gọi dịch vụ VMNghia."
+  ]
+}

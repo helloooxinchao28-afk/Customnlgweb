@@ -1,0 +1,194 @@
+
+require("dotenv").config();
+
+const express = require("express");
+const cors = require("cors");
+const path = require("path");
+const axios = require("axios");
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.use(cors());
+app.use(express.json());
+app.use(express.static(path.join(__dirname, "..")));
+
+const apiBase = process.env.VMNGHIA_API_BASE;
+const apiToken = process.env.VMNGHIA_API_TOKEN;
+
+if (!apiBase || !apiToken) {
+  console.warn("Thiếu VMNGHIA_API_BASE hoặc VMNGHIA_API_TOKEN trong .env");
+}
+
+const vmnghia = axios.create({
+  baseURL: apiBase,
+  timeout: 30000,
+  headers: {
+    Authorization: `Bearer ${apiToken}`,
+    "Content-Type": "application/json"
+  }
+});
+
+function sendVmnghiaError(res, error, fallbackMessage) {
+  const status = error.response?.status || 502;
+  const remoteMessage = error.response?.data?.message || error.response?.data?.error;
+  res.status(status).json({
+    success: false,
+    message: remoteMessage || fallbackMessage
+  });
+}
+
+function parseDateTime(value) {
+  if (typeof value !== "string" || !value.trim()) return NaN;
+  const normalized = value.length === 16 ? `${value}:00` : value;
+  return Date.parse(normalized);
+}
+
+function nonNegativeNumber(value, fallback = 0) {
+  if (value === "" || value == null) return fallback;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : NaN;
+}
+
+                app.get("/api/health", (req, res) => {
+                  res.json({
+                      success: true,
+                          message: "CUSTOM NLG API đang hoạt động"
+                            });
+                            });
+
+                            app.get("/api/vmn/catalog", async (req, res) => {
+                              try {
+                                  const result = await vmnghia.get("/catalog");
+                                      res.status(result.status).json(result.data);
+                                        } catch (error) {
+                                            res.status(error.response?.status || 500).json({
+                                                  success: false,
+                                                        message: "Không lấy được danh mục VMNghia."
+                                                            });
+                                                              }
+                                                              });
+
+                                                              app.get("/api/vmn/keys", async (req, res) => {
+                                                                try {
+                                                                    const result = await vmnghia.get("/keys");
+                                                                        res.status(result.status).json(result.data);
+                                                                          } catch (error) {
+                                                                              res.status(error.response?.status || 500).json({
+                                                                                    success: false,
+                                                                                          message: "Không lấy được danh sách key."
+                                                                                              });
+                                                                                                }
+                                                                                                });
+
+                                                                                                app.get("/api/vmn/team-data", async (req, res) => {
+                                                                                                  try {
+                                                                                                      const result = await vmnghia.get("/team-data");
+                                                                                                          res.status(result.status).json(result.data);
+                                                                                                            } catch (error) {
+                                                                                                                res.status(error.response?.status || 500).json({
+                                                                                                                      success: false,
+                                                                                                                            message: "Không lấy được dữ liệu đội."
+                                                                                                                                });
+                                                                                                                                  }
+                                                                                                                                  });
+
+                                                                                                                                  // Chỉ gửi yêu cầu tạo bảng điểm khi người dùng chủ động gọi route này.
+                                                                                                                                  app.post("/api/vmn/scoreboards", async (req, res) => {
+                                                                                                                                    const {
+                                                                                                      scoreboardTypeId,
+                                                                                                        idGame,
+                                                                                                          timeStart,
+                                                                                                            timeEnd,
+                                                                                                              matchRemoval = 0,
+                                                                                                                cpr = 0,
+                                                                                                                  keyId,
+                                                                                                                    custom,
+                                                                                                                      custom2,
+                                                                                                                        teamData,
+                                                                                                                          logoUrl
+                                                                                                                          } = req.body || {};
+
+                                                                                                                                                                                  if (
+                                                                                                                                                                                    scoreboardTypeId == null ||
+                                                                                                                                                                                        !idGame ||
+                                                                                                                                                                                            !timeStart ||
+                                                                                                                                                                                                !timeEnd
+                                                                                                                                                                                                  ) {
+                                                                                                                                                                                                      return res.status(400).json({
+                                                                                                                                                                                                            success: false,
+                                                                                                                                                                                                                  message: "Vui lòng nhập mẫu bảng điểm, ID game và thời gian."
+                                                                                                                                                                                                                      });
+                                                                                                                                                                                                                        }
+
+                                                                                                                                                                                                                          if (!/^[0-9]{5,20}$/.test(String(idGame))) {
+                                                                                                                                                                                                                              return res.status(400).json({
+                                                                                                                                                                                                                                    success: false,
+                                                                                                                                                                                                                                          message: "ID game phải gồm 5-20 chữ số."
+                                                                                                                                                                                                                                              });
+                                                                                                                                                                                                                                                }
+
+                                                                                                                                                                                                                                                                    const templateId = Number(scoreboardTypeId);
+                                                                                                                                                                                                                                                                      const selectedKeyId = keyId === undefined || keyId === "" ? null : Number(keyId);
+                                                                                                                                                                                                                                                                        if (!Number.isInteger(templateId) || templateId < 0 || (selectedKeyId !== null && (!Number.isInteger(selectedKeyId) || selectedKeyId < 0))) {
+                                                                                                                                                                                                                                                                            return res.status(400).json({
+                                                                                                                                                                                                                                                                                  success: false,
+                                                                                                                                                                                                                                                                                        message: "Mẫu bảng điểm và key đội phải là số nguyên hợp lệ."
+                                                                                                                                                                                                                                                                                            });
+                                                                                                                                                                                                                                                                                              }
+
+                                                                                                                                                                                                                                                  const start = parseDateTime(timeStart);
+                                                                                                                                                                                                                                                    const end = parseDateTime(timeEnd);
+
+                                                                                                                                                                                                                                                      const removal = nonNegativeNumber(matchRemoval);
+                                                                                                                                                                                                                                                        const cprScore = nonNegativeNumber(cpr);
+
+                                                                                                                                                                                                                                                          if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
+                                                                                                                                                                                                                                                          return res.status(400).json({
+                                                                                                                                                                                                                                                                success: false,
+                                                                                                                                                                                                                                                                      message: "Thời gian không hợp lệ hoặc kết thúc trước giờ bắt đầu."
+                                                                                                                                                                                                                                                                          });
+                                                                                                                                                                                                                                                                            }
+
+                                                                                                                                                                                                                                                                              if (!Number.isFinite(removal) || !Number.isInteger(removal) || !Number.isFinite(cprScore)) {
+                                                                                                                                                                                                                                                                                return res.status(400).json({
+                                                                                                                                                                                                                                                                                    success: false,
+                                                                                                                                                                                                                                                                                      message: "Số trận xóa và CPR phải là số không âm hợp lệ."
+                                                                                                                                                                                                                                                                                        });
+                                                                                                                                                                                                                                                                                          }
+
+                                                                                                                                                                                                                                                                              const payload = {
+                                                                                                                                                                                                                                                                                  scoreboardTypeId: templateId,
+                                                                                                                                                                                                                                                                                      idGame: String(idGame),
+                                                                                                                                                                                                                                                                                          timeStart,
+                                                                                                                                                                                                                                                                                              timeEnd,
+                                                                                                                                                                                                                                                                                                    matchRemoval: removal,
+                                                                                                                                                                                                                                                                                                      cpr: cprScore
+                                                                                                                                                                                                                                                                                                        };
+
+                                                                                                                                                                                                                                                                                                            if (selectedKeyId !== null) {
+                                                                                                                                                                                                                                                                                                              payload.keyId = selectedKeyId;
+                                                                                                                                                                                                                                                                                                                }
+                                                                                                                                                                                                                                                                                                                  if (custom !== undefined && custom !== "") payload.custom = custom;
+                                                                                                                                                                                                                                                                                                                    if (custom2 !== undefined && custom2 !== "") payload.custom2 = custom2;
+                                                                                                                                                                                                                                                                                                                      if (teamData !== undefined && teamData !== "") payload.teamData = teamData;
+                                                                                                                                                                                                                                                                                                                      if (logoUrl !== undefined) payload.logoUrl = logoUrl;
+
+                                                                                                                                                                                                                                                                                                                        try {
+                                                                                                                                                                                                                                                                                                                            const result = await vmnghia.post("/scoreboards", payload);
+                                                                                                                                                                                                                                                                                                                                res.status(result.status).json(result.data);
+                                                                                                                                                                                                                                                                                                                                    } catch (error) {
+                                                                                                                                                                                                                                                                                                                                      sendVmnghiaError(res, error, "VMNghia không tạo được bảng điểm. Vui lòng kiểm tra dữ liệu hoặc cấu hình API.");
+                                                                                                                                                                                                                                                                                                                                                        }
+                                                                                                                                                                                                                                                                                                                                                        });
+
+                                                                                                                                                                                                                                                                                                                                                        app.get("/", (req, res) => {
+                                                                                                                                                                                                                                                                                                                                                          res.sendFile(path.join(__dirname, "..", "index.html"));
+                                                                                                                                                                                                                                                                                                                                                          });
+
+                                                                                                                                                                                                                                                                                                                                                          app.listen(PORT, "0.0.0.0", () => {
+                                                                                                                                                                                                                                                                                                                                                            console.log(`CUSTOM NLG API đang chạy tại cổng ${PORT}`);
+                                                                                                                                                                                                                                                                                                                                                            });
+                                                                                                                                                                                                                                                                                                                                                            
+
+                                                  
