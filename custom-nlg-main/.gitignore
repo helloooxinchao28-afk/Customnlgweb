@@ -1,3 +1,13 @@
 .env
+data/
 backend/.env
 node_modules/
+tinhdiem.html.*
+server.js.*
+*.tmp
+*.swp
+*.backup
+*.bak
+**/data/teams.json
+**/.env
+*-backup

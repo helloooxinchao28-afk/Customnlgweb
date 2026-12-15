@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="vi">
 <head>
@@ -620,45 +619,74 @@ function normalizePlayerId(value) {
   return String(value ?? "").trim();
 }
 
-function findRegisteredTeam(playerIds) {
-  if (!Array.isArray(playerIds)) {
-    return null;
-  }
+function normalizeName(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
 
-  const resultIds = new Set(
-    playerIds.map(normalizePlayerId).filter(Boolean)
-  );
-  if (resultIds.size < 2) {
-    return null;
-  }
-
+/*
+  Tìm đội đã đăng ký ở trang chủ để lấy tên + logo.
+  Thứ tự: 1) UID đội trưởng  2) UID thành viên (>= 2 ID trùng)  3) trùng tên đội
+*/
+function findRegisteredTeam(scoreRow) {
   const teams = readJson(TEAMS_KEY, []);
   if (!Array.isArray(teams)) {
     return null;
   }
 
-  const matches = teams.filter(team => {
-    const memberIds = new Set(
-      (Array.isArray(team.members) ? team.members : [])
-        .map(member => normalizePlayerId(member?.uid))
-        .filter(Boolean)
+  const active = teams.filter(team => team && team.status !== "Từ chối");
+
+  const resultIds = new Set(
+    (Array.isArray(scoreRow.playerIds) ? scoreRow.playerIds : [])
+      .map(normalizePlayerId)
+      .filter(Boolean)
+  );
+
+  // 1) Khớp UID đội trưởng
+  if (resultIds.size) {
+    const byCaptain = active.filter(team =>
+      resultIds.has(normalizePlayerId(team.captainUid))
     );
-    let matchingIds = 0;
-
-    for (const id of resultIds) {
-      if (memberIds.has(id)) {
-        matchingIds++;
-      }
-
-      if (matchingIds >= 2) {
-        return true;
-      }
+    if (byCaptain.length === 1) {
+      return byCaptain[0];
     }
+  }
 
-    return false;
-  });
+  // 2) Khớp thành viên (nếu dữ liệu đăng ký có danh sách members)
+  if (resultIds.size >= 2) {
+    const byMembers = active.filter(team => {
+      const memberIds = new Set(
+        (Array.isArray(team.members) ? team.members : [])
+          .map(member => normalizePlayerId(member?.uid))
+          .filter(Boolean)
+      );
+      let matchingIds = 0;
+      for (const id of resultIds) {
+        if (memberIds.has(id)) {
+          matchingIds++;
+        }
+        if (matchingIds >= 2) {
+          return true;
+        }
+      }
+      return false;
+    });
+    if (byMembers.length === 1) {
+      return byMembers[0];
+    }
+  }
 
-  return matches.length === 1 ? matches[0] : null;
+  // 3) Khớp theo tên đội
+  const names = [scoreRow.displayName, scoreRow.teamName, scoreRow.name]
+    .map(normalizeName)
+    .filter(Boolean);
+  if (names.length) {
+    const byName = active.filter(team => names.includes(normalizeName(team.teamName)));
+    if (byName.length === 1) {
+      return byName[0];
+    }
+  }
+
+  return null;
 }
 
 /* HIỂN THỊ SỐ THỨ HẠNG VÀ HUY CHƯƠNG */
@@ -723,15 +751,23 @@ function renderRanking() {
       rank === 2 ? "second" :
       rank === 3 ? "third" : "";
 
-    const registeredTeam = findRegisteredTeam(scoreRow.playerIds);
-    const teamName =
+    const registeredTeam = findRegisteredTeam(scoreRow);
+
+    // Tên: ưu tiên tên đã đăng ký, sau đó tên đã ghép ở trang tính điểm
+    const rawTeamName =
       registeredTeam?.teamName ||
-      scoreRow.teamName ||
       scoreRow.displayName ||
+      scoreRow.teamName ||
       scoreRow.name ||
       "ĐỘI CHƯA CÓ TÊN";
 
+    const teamName = String(rawTeamName)
+      .replace(/^ĐỘI\s*[-:]?\s*/i, "")
+      .trim() || "CHƯA CÓ TÊN";
+
+    // Logo: ưu tiên logo đã lưu cùng kết quả, sau đó logo đội đăng ký, cuối cùng là logo CUSTOM NLG
     const teamLogo =
+      scoreRow.logo ||
       registeredTeam?.logoUrl ||
       registeredTeam?.logo ||
       BRAND_LOGO;
