@@ -1,4 +1,6 @@
-// teams-api.js — lưu đăng ký đội trên máy chủ (file JSON), dùng chung cho mọi thiết bị.
+// teams-api.js — lưu đăng ký đội trên máy chủ, dùng chung cho mọi thiết bị.
+// - Có biến môi trường MONGODB_URI  -> lưu vào MongoDB (phù hợp hosting miễn phí, dữ liệu không mất khi khởi động lại)
+// - Không có MONGODB_URI            -> lưu vào file data/teams.json như cũ
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
@@ -9,12 +11,14 @@ router.use(express.json({ limit: "1mb" }));
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, "data"));
 const FILE = path.join(DATA_DIR, "teams.json");
-const SLOTS = ["13:00", "15:00", "18:00", "20:00", "22:50", "23:50"];
+const SLOTS = ["13:00", "15:00", "18:00", "20:00", "22:00", "23:50"];
 const CAPACITY = 20;
 const MAX_LOGO_CHARS = 700_000; // ~500KB dạng data URL
+const USE_MONGO = !!process.env.MONGODB_URI;
 
-fs.mkdirSync(DATA_DIR, { recursive: true });
+// ---------- Lưu trữ ----------
 
+// 1) File JSON
 function load() {
   try {
     const v = JSON.parse(fs.readFileSync(FILE, "utf8"));
@@ -29,11 +33,90 @@ function save(teams) {
   fs.renameSync(tmp, FILE); // ghi nguyên tử, tránh hỏng file
 }
 
+const fileStore = {
+  async list() { return load(); },
+  async add(team) { const t = load(); t.unshift(team); save(t); },
+  async logoByPid(pid) { const t = load().find((x) => x.pid === pid && x.logo); return t ? t.logo : null; },
+  async setStatus(id, status) {
+    const teams = load();
+    const t = teams.find((x) => x.id === id);
+    if (!t) return false;
+    t.status = status;
+    save(teams);
+    return true;
+  },
+  async remove(id) {
+    const teams = load();
+    const next = teams.filter((x) => x.id !== id);
+    if (next.length === teams.length) return false;
+    save(next);
+    return true;
+  },
+};
+
+// 2) MongoDB
+let colPromise = null;
+function getCol() {
+  if (!colPromise) {
+    colPromise = (async () => {
+      const { MongoClient } = require("mongodb");
+      const client = new MongoClient(process.env.MONGODB_URI);
+      await client.connect();
+      const c = client.db(process.env.MONGODB_DB || "customnlg").collection("teams");
+      await c.createIndex({ id: 1 }, { unique: true });
+      await c.createIndex({ pid: 1 });
+      return c;
+    })();
+    colPromise.catch(() => { colPromise = null; }); // lỗi kết nối thì lần sau thử lại
+  }
+  return colPromise;
+}
+
+const mongoStore = {
+  // Danh sách KHÔNG kèm dữ liệu logo (nặng); dùng cờ hasLogo
+  async list() {
+    const c = await getCol();
+    return c.find({}, { projection: { _id: 0, logo: 0 } }).sort({ createdAt: -1 }).toArray();
+  },
+  async add(team) { const c = await getCol(); await c.insertOne({ ...team }); },
+  async logoByPid(pid) {
+    const c = await getCol();
+    const t = await c.findOne({ pid, logo: { $ne: "" } }, { projection: { logo: 1 } });
+    return t ? t.logo : null;
+  },
+  async setStatus(id, status) {
+    const c = await getCol();
+    const r = await c.updateOne({ id }, { $set: { status } });
+    return r.matchedCount > 0;
+  },
+  async remove(id) {
+    const c = await getCol();
+    const r = await c.deleteOne({ id });
+    return r.deletedCount > 0;
+  },
+};
+
+if (!USE_MONGO) {
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) { console.error("[teams-api] Không tạo được thư mục dữ liệu:", e.message); }
+}
+const store = USE_MONGO ? mongoStore : fileStore;
+console.log("[teams-api] Nơi lưu đội:", USE_MONGO ? "MongoDB" : "file " + FILE);
+
+// ---------- Tiện ích ----------
+
 const norm = (s) => String(s ?? "").trim().toLowerCase();
 // Chuẩn hóa ID: bỏ khoảng trắng và đuôi "**" mà Garena có thể che
 const normId = (x) => String(x ?? "").trim().replace(/\*+$/, "");
 const active = (t) => t.status !== "Từ chối";
-const logoUrl = (t) => (t.logo ? `/api/teams/logo/${t.pid}` : "");
+const hasLogo = (t) => (typeof t.hasLogo === "boolean" ? t.hasLogo : !!t.logo);
+const logoUrl = (t) => (hasLogo(t) ? `/api/teams/logo/${t.pid}` : "");
+
+// Bọc route async: lỗi bất ngờ trả về JSON 500 thay vì làm treo yêu cầu
+const wrap = (fn) => (req, res, next) =>
+  Promise.resolve(fn(req, res, next)).catch((err) => {
+    console.error("[teams-api] Lỗi:", err);
+    if (!res.headersSent) res.status(500).json({ success: false, message: "Lỗi máy chủ, vui lòng thử lại." });
+  });
 
 // Giới hạn đăng ký: 10 lượt / giờ / IP
 const hits = new Map();
@@ -48,7 +131,7 @@ function rateLimited(ip) {
 // ---------- Công khai ----------
 
 // Đăng ký đội
-router.post("/teams", (req, res) => {
+router.post("/teams", wrap(async (req, res) => {
   if (rateLimited(req.ip)) {
     return res.status(429).json({ success: false, message: "Bạn gửi quá nhiều lần, vui lòng thử lại sau." });
   }
@@ -69,7 +152,7 @@ router.post("/teams", (req, res) => {
     return res.status(400).json({ success: false, message: "Logo không hợp lệ hoặc quá lớn." });
   }
 
-  const teams = load();
+  const teams = await store.list();
   if (teams.filter((t) => t.slot === slot && active(t)).length >= CAPACITY) {
     return res.status(409).json({ success: false, message: "Khung giờ này đã đủ 20 đội. Vui lòng chọn giờ khác." });
   }
@@ -81,47 +164,48 @@ router.post("/teams", (req, res) => {
   }
 
   const code = "NLG-" + Date.now().toString(36).toUpperCase().slice(-6) + "-" + crypto.randomBytes(2).toString("hex").toUpperCase().slice(0, 3);
-  teams.unshift({
+  await store.add({
     id: code,
     code,
     pid: crypto.randomBytes(8).toString("hex"), // mã công khai dùng cho ảnh logo
     teamName, captainName, captainUid, contact, slot, logo,
+    hasLogo: !!logo,
     status: "Chờ duyệt",
     createdAt: new Date().toISOString(),
   });
-  save(teams);
   res.json({ success: true, code });
-});
+}));
 
 // Danh sách công khai (KHÔNG có SĐT/Zalo, UID, tên đội trưởng)
-router.get("/teams/public", (req, res) => {
+router.get("/teams/public", wrap(async (req, res) => {
   res.set("Cache-Control", "no-store");
+  const teams = await store.list();
   res.json({
-    teams: load().filter(active).map((t) => ({
+    teams: teams.filter(active).map((t) => ({
       teamName: t.teamName, slot: t.slot, status: t.status,
       logo: logoUrl(t), createdAt: t.createdAt,
     })),
   });
-});
+}));
 
 // Ảnh logo
-router.get("/teams/logo/:pid", (req, res) => {
-  const t = load().find((x) => x.pid === req.params.pid && x.logo);
-  if (!t) return res.sendStatus(404);
-  const m = /^data:(image\/[a-z]+);base64,(.+)$/.exec(t.logo);
+router.get("/teams/logo/:pid", wrap(async (req, res) => {
+  const logo = await store.logoByPid(req.params.pid);
+  if (!logo) return res.sendStatus(404);
+  const m = /^data:(image\/[a-z]+);base64,(.+)$/.exec(logo);
   if (!m) return res.sendStatus(404);
   res.set("Content-Type", m[1]);
   res.set("Cache-Control", "public, max-age=86400");
   res.send(Buffer.from(m[2], "base64"));
-});
+}));
 
 // Ghép đội từ kết quả FFRank với đội đã đăng ký.
 // Thứ tự ưu tiên: UID đội trưởng (bỏ đuôi "**"), nếu trùng nhiều đội thì ưu tiên đúng khung giờ
 // (body.slot, tùy chọn) rồi lấy đội đăng ký mới nhất; không có UID khớp thì ghép theo tên đội.
-router.post("/teams/match", (req, res) => {
+router.post("/teams/match", wrap(async (req, res) => {
   const input = Array.isArray(req.body?.teams) ? req.body.teams.slice(0, 200) : [];
   const slot = String(req.body?.slot ?? "").trim();
-  const teams = load().filter(active);
+  const teams = (await store.list()).filter(active);
 
   const matches = input.map((row) => {
     const ids = new Set(
@@ -142,12 +226,12 @@ router.post("/teams/match", (req, res) => {
       found = names.length ? teams.filter((t) => names.includes(norm(t.teamName))) : [];
     }
 
-    const t = found[0]; // danh sách được lưu mới nhất ở đầu
+    const t = found[0]; // danh sách được sắp xếp mới nhất ở đầu
     return t ? { teamName: t.teamName, logo: logoUrl(t), slot: t.slot } : null;
   });
 
   res.json({ matches });
-});
+}));
 
 // ---------- Quản trị (cần header x-admin-user = ADMIN_USER và x-admin-key = ADMIN_KEY trong .env) ----------
 const dec = (v) => { try { return decodeURIComponent(String(v || "")); } catch { return String(v || ""); } };
@@ -166,27 +250,23 @@ function adminOnly(req, res, next) {
   next();
 }
 
-router.get("/admin/teams", adminOnly, (req, res) => {
-  res.json({ teams: load().map((t) => ({ ...t, logo: logoUrl(t) })) });
-});
+router.get("/admin/teams", adminOnly, wrap(async (req, res) => {
+  const teams = await store.list();
+  res.json({ teams: teams.map((t) => ({ ...t, logo: logoUrl(t) })) });
+}));
 
-router.patch("/admin/teams/:id", adminOnly, (req, res) => {
+router.patch("/admin/teams/:id", adminOnly, wrap(async (req, res) => {
   const status = String(req.body?.status ?? "");
   if (!["Chờ duyệt", "Đã duyệt", "Từ chối"].includes(status)) return res.status(400).json({ message: "Trạng thái không hợp lệ." });
-  const teams = load();
-  const t = teams.find((x) => x.id === req.params.id);
-  if (!t) return res.sendStatus(404);
-  t.status = status;
-  save(teams);
+  const ok = await store.setStatus(req.params.id, status);
+  if (!ok) return res.sendStatus(404);
   res.json({ success: true });
-});
+}));
 
-router.delete("/admin/teams/:id", adminOnly, (req, res) => {
-  const teams = load();
-  const next = teams.filter((x) => x.id !== req.params.id);
-  if (next.length === teams.length) return res.sendStatus(404);
-  save(next);
+router.delete("/admin/teams/:id", adminOnly, wrap(async (req, res) => {
+  const ok = await store.remove(req.params.id);
+  if (!ok) return res.sendStatus(404);
   res.json({ success: true });
-});
+}));
 
 module.exports = router;

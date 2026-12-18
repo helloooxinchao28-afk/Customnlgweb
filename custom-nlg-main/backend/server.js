@@ -10,6 +10,10 @@ const teamsApi = require("./teams-api");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Trên Vercel, trang HTML trong public/ do Vercel tự phục vụ.
+const ON_VERCEL = Boolean(process.env.VERCEL);
+const PUBLIC_DIR = path.join(__dirname, "..", "public");
 const TIME_ZONE = "Asia/Ho_Chi_Minh";
 
 // =====================================
@@ -50,11 +54,9 @@ app.use((req, res, next) => {
 // PHỤC VỤ WEBSITE
 // =====================================
 
-app.use(
-  express.static(path.join(__dirname, ".."), {
-    index: false
-  })
-);
+if (!ON_VERCEL) {
+  app.use(express.static(PUBLIC_DIR, { index: false }));
+}
 
 // =====================================
 // KIỂM TRA SERVER
@@ -275,11 +277,11 @@ app.post("/api/ffrank/leaderboard", async (req, res) => {
 // TRANG CHỦ
 // =====================================
 
-app.get("/", (req, res) => {
-  res.sendFile(
-    path.join(__dirname, "..", "index.html")
-  );
-});
+if (!ON_VERCEL) {
+  app.get("/", (req, res) => {
+    res.sendFile(path.join(PUBLIC_DIR, "index.html"));
+  });
+}
 
 // =====================================
 // XỬ LÝ API KHÔNG TỒN TẠI
@@ -296,10 +298,14 @@ app.use("/api", (req, res) => {
 // KHỞI ĐỘNG SERVER
 // =====================================
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log("-----------------------------------");
-  console.log("CUSTOM NLG API đang hoạt động");
-  console.log(`Port: ${PORT}`);
-  console.log(`Time zone: ${TIME_ZONE}`);
-  console.log("-----------------------------------");
-});
+if (require.main === module) {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log("-----------------------------------");
+    console.log("CUSTOM NLG API đang hoạt động");
+    console.log(`Port: ${PORT}`);
+    console.log(`Time zone: ${TIME_ZONE}`);
+    console.log("-----------------------------------");
+  });
+}
+
+module.exports = app;
